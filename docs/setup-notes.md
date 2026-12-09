@@ -83,3 +83,11 @@ so `herdr-unread <t>` writes `working` then `done` (`ESC ] 7501 ; state=done:app
 - Install: copy to `~/.config/herdr-app/mods/agents-menu/`, copy `v2/bin/herdr-unread` to `~/.local/bin/` (chmod +x);
   `layouts/main-line.json` already points the Agents block at `agents-menu`. Then `herdr-app check agents-menu`.
 - Revert: set that block's `"mod"` back to `"agents"`.
+
+## Tab name follows `cd` (shell hook)
+The tab renames itself to the directory's basename whenever you `cd`. This is not a Herdr feature: it is a `PROMPT_COMMAND` hook in `~/.bashrc`, kept here as `v2/bin/herdr-tab-title.sh`.
+- Only active inside a Herdr terminal (`$HC_TERMINAL_ID` set) and when `herdr-app` is on the PATH.
+- Runs before each prompt, but does nothing unless `$PWD` changed. Name = `${PWD##*/}`; `~` for `$HOME`, `/` for the root.
+- Finds the tab via `herdr-app ls` (the one whose terminals contain `$HC_TERMINAL_ID`), then `herdr-app do tab.rename --id <tab> --name <name>`, in a backgrounded subshell so the prompt isn't delayed.
+- Install: append `source /path/to/v2/bin/herdr-tab-title.sh` to `~/.bashrc` (bash only; zsh would need a `chpwd` hook instead).
+- Side effect: manual renames (alt+r) get overwritten at the next `cd`. After a reboot new shells start in `~`, which is why `hc-claude-resume` has to rename tabs back.
