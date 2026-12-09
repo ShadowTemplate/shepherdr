@@ -1,0 +1,25 @@
+# Programs that hc-claude-resume re-runs after a reboot, in the terminal they were running in.
+# Copy to ~/.config/hc-claude-resume/rules.toml and edit.
+#
+# Each minute the snapshot looks at what is running in the foreground of every terminal. If its command line matches
+# one of these regexes (Python `re.search`, against the joined command) it is recorded, and typed into that terminal
+# again after a reboot. Anything that doesn't match is ignored, so one-off commands (deploys, migrations, tests,
+# `make clean`) are never re-run by accident. Keep the patterns narrow and anchored.
+# Optional per rule: delay = seconds to wait before starting it (for things that need another service up first).
+
+[[rule]]
+match = '^(htop|btop|nvtop|top)$'
+
+[[rule]]
+match = '^watch\b'
+
+[[rule]]
+match = '^ssh \S+ .*--watch'
+
+# dev servers
+[[rule]]
+match = '^(npm|pnpm|yarn|bun) (run )?(dev|start|watch|serve)\b'
+
+# one specific make target (a broad `make .*` would also match `make deploy`)
+# [[rule]]
+# match = '^make serve$'

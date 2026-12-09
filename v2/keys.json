@@ -68,7 +68,7 @@
     "alt-?": "app.help",
     "alt-shift-down": "agent.next",
     "alt-shift-up": "agent.prev",
-    "alt-s": "mod.open:shepherd"
+    "alt-s": "mod.open:cron"
   },
   "terminal": {
     "ctrl-backspace": "send:\u0017",

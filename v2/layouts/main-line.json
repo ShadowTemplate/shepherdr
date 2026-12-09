@@ -142,10 +142,10 @@
                       }
                     },
                     {
-                      "id": "shepherd",
+                      "id": "cron",
                       "type": "block",
                       "content": {
-                        "mod": "shepherd"
+                        "mod": "cron"
                       }
                     }
                   ],

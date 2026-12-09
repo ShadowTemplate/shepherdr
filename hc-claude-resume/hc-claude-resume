@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""hc-claude-resume: bring a Herdr v2 session back after a reboot.
+
+Herdr v2 recovers every terminal after a reboot (same address, same folder) but only as an empty shell: it never
+re-runs what was in it. This fills that gap from the outside:
+
+  hc-claude-resume snapshot   every minute (timer): record, per terminal, its Claude Code session (id + folder),
+                              the tab's name, and any foreground program that matches rules.toml
+  hc-claude-resume restore    at login (service): rename the tabs, type `claude --resume <id>` into each terminal that
+                              came back as a shell, then re-run the recorded programs (dev servers, htop, ...)
+  hc-claude-resume programs   only the last step (re-run recorded programs in terminals that are idle shells)
+
+Terminals are matched by address, which never changes. Commands are typed into the terminal's own shell, so they see
+your normal environment (nvm, virtualenvs, direnv). Only programs matching a rule in rules.toml are ever re-run.
+State: $XDG_STATE_HOME/hc-claude-resume/{map,tabs,procs}.json. Rules: $XDG_CONFIG_HOME/hc-claude-resume/rules.toml.
+"""
+import json, os, re, shlex, shutil, subprocess, sys, time
+
+def _bin(*names):
+    for n in names:
+        p = shutil.which(n) or os.path.expanduser(f"~/.local/bin/{n}")
+        if os.path.exists(p): return p
+    return names[0]
+
+HC = _bin("herdr-core", "hc")        # terminal runtime
+HA = _bin("herdr-app")               # desktop app (tab names)
+CLAUDE = os.environ.get("HC_CLAUDE_CMD", "claude")
+GAP = 0.2                            # pause between sends, seconds
+STATE_DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "hc-claude-resume")
+CONF_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "hc-claude-resume")
+STATE = os.path.join(STATE_DIR, "map.json")      # terminal address -> {session, cwd}
+TABS = os.path.join(STATE_DIR, "tabs.json")      # terminal address -> tab name
+PROCS = os.path.join(STATE_DIR, "procs.json")    # terminal address -> {cmd, cwd, delay}
+RULES = os.path.join(CONF_DIR, "rules.toml")
+SESS = os.path.expanduser("~/.claude/sessions")  # Claude Code's pid -> session id files
+MARK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hc-claude-resume.restored")
+
+def hc(*a):
+    return json.loads(subprocess.check_output([HC, *a], timeout=20))
+
+def load():
+    try: return json.load(open(STATE))
+    except Exception: return {}
+
+def save(m):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = STATE + ".tmp"
+    json.dump(m, open(tmp, "w"), indent=1); os.replace(tmp, STATE)
+
+def snapshot():
+    if not os.path.exists(MARK):  # don't touch the map before this boot's restore ran
+        return
+    try: terms = hc("ls", "--all")["terminals"]
+    except Exception: return
+    live = [t for t in terms if t.get("state") == "live" and "/" not in t["address"]]
+    if not live: return
+    m = load()
+    for t in live:
+        a = t["address"]
+        try: fg = hc("get", a)["foreground"]
+        except Exception: continue
+        argv = fg.get("argv") or []
+        if fg.get("name") == "claude" or (argv and os.path.basename(argv[0]) == "claude"):
+            try: s = json.load(open(f"{SESS}/{fg['pid']}.json"))
+            except Exception: continue
+            if s.get("kind") == "interactive" and s.get("sessionId"):
+                m[a] = {"session": s["sessionId"], "cwd": s["cwd"], "ts": int(time.time())}
+        elif a in m and t.get("agent") != "claude-code":
+            del m[a]  # claude ended here (shell prompt): don't resurrect it
+    allt = {t["address"]: t for t in terms}
+    for a in list(m):  # terminal closed/finished: forget it
+        if a in allt and allt[a].get("state") != "live": del m[a]
+    save(m)
+    try: tabs_snapshot()
+    except Exception: pass
+    try: procs_snapshot(terms)
+    except Exception: pass
+
+def rules():
+    try:
+        import tomllib
+        return [(re.compile(r["match"]), r.get("delay", 0)) for r in tomllib.load(open(RULES, "rb")).get("rule", [])]
+    except Exception: return []
+
+def foreground(a, d):
+    """(command, cwd) of a terminal's foreground job via /proc; None when it is idle at the shell."""
+    try:
+        st = open(f"/proc/{d['pid']}/stat").read(); f = st[st.rindex(")") + 2:].split()
+        pgrp, tpgid = int(f[2]), int(f[5])
+        if tpgid == pgrp: return None
+        argv = [x.decode(errors="replace") for x in open(f"/proc/{tpgid}/cmdline", "rb").read().split(b"\0") if x]
+        try: cwd = os.readlink(f"/proc/{tpgid}/cwd")
+        except OSError: cwd = d.get("cwd")
+        return (argv[0] if len(argv) == 1 else shlex.join(argv)), cwd
+    except Exception: return None
+
+def procs_snapshot(terms):
+    try: saved = json.load(open(PROCS))
+    except Exception: saved = {}
+    rl = rules()
+    for t in terms:
+        a = t["address"]
+        if t.get("state") != "live" or "/" in a or t.get("agent") == "claude-code": continue
+        try: d = hc("get", a)
+        except Exception: continue
+        fg = foreground(a, d)
+        hit = next(((p, dl) for p, dl in rl if fg and p.search(fg[0])), None) if fg else None
+        if hit: saved[a] = {"cmd": fg[0], "cwd": fg[1], "delay": hit[1]}
+        else: saved.pop(a, None)  # ended, or replaced by something not on the allowlist
+    for a in list(saved):
+        if a not in {t["address"] for t in terms if t.get("state") == "live"}: del saved[a]
+    os.makedirs(os.path.dirname(PROCS), exist_ok=True)
+    json.dump(saved, open(PROCS + ".tmp", "w"), indent=1); os.replace(PROCS + ".tmp", PROCS)
+
+def is_idle_shell(a):
+    try: g = hc("get", a)
+    except Exception: return False
+    return g.get("state") == "live" and g.get("foreground", {}).get("pid") == g.get("pid") and \
+        os.path.basename((g.get("argv") or [""])[0]) in ("bash", "zsh", "fish", "sh", "dash", "ksh", "nu")
+
+def spaces():
+    return json.loads(subprocess.check_output([HA, "ls"], timeout=30))["spaces"]
+
+def tabs_snapshot():
+    """Remember each tab's name by its first terminal (names reset to the folder after a reboot)."""
+    try: saved = json.load(open(TABS))
+    except Exception: saved = {}
+    for sp in spaces():
+        for t in sp["tabs"]:
+            if t["terminals"] and t["name"] != "~": saved[t["terminals"][0]["terminal"]] = t["name"]
+    os.makedirs(os.path.dirname(TABS), exist_ok=True)
+    json.dump(saved, open(TABS + ".tmp", "w"), indent=1); os.replace(TABS + ".tmp", TABS)
+
+def tabs_restore():
+    try: saved = json.load(open(TABS))
+    except Exception: return
+    for sp in spaces():
+        for t in sp["tabs"]:
+            want = t["terminals"] and saved.get(t["terminals"][0]["terminal"])
+            if want and t["name"] != want:
+                subprocess.run([HA, "do", "tab.rename", "--id", t["id"], "--name", want], timeout=30, stdout=subprocess.DEVNULL)
+                print("tab", t["terminals"][0]["terminal"], t["name"], "->", want, flush=True)
+
+def programs():
+    """Re-run the recorded allowlisted programs in terminals that are idle shells again."""
+    try: saved = json.load(open(PROCS))
+    except Exception: return
+    for a, e in sorted(saved.items(), key=lambda kv: kv[1].get("delay", 0)):
+        if not is_idle_shell(a): continue
+        if e.get("delay"): time.sleep(e["delay"])
+        subprocess.run([HC, "send", a, f"cd {shlex.quote(e['cwd'])} && {e['cmd']}"], timeout=60, stdout=subprocess.DEVNULL)
+        print("program", a, e["cwd"], e["cmd"], flush=True); time.sleep(GAP)
+
+def restore():
+    for _ in range(60):  # wait for the core and its terminals
+        try:
+            if hc("ls")["terminals"]: break
+        except Exception: pass
+        time.sleep(2)
+    time.sleep(10)
+    try: tabs_restore()
+    except Exception as ex: print("tabs_restore failed:", ex, flush=True)
+    m = load()
+    done = set()
+    deadline = time.time() + 240  # terminals may recover a little after the core is up
+    while time.time() < deadline and len(done) < len(m):
+        try: terms = hc("ls")["terminals"]
+        except Exception: time.sleep(5); continue
+        for t in terms:
+            a = t["address"]
+            if a not in m or a in done: continue
+            if t.get("agent") == "claude-code": done.add(a); continue  # already running
+            if t.get("state") != "live" or t.get("agent") != "bash": continue
+            try: g = hc("get", a)
+            except Exception: continue
+            if g.get("foreground", {}).get("pid") != g.get("pid"): continue  # something is running there
+            e = m[a]
+            cmd = f"cd {shlex.quote(e['cwd'])} && {CLAUDE} --resume {e['session']}"
+            subprocess.run([HC, "send", a, cmd], timeout=60, stdout=subprocess.DEVNULL)
+            print("resumed", a, e["session"], e["cwd"], flush=True); done.add(a); time.sleep(GAP)
+        # entries whose terminal is gone for good (finished/removed) never complete: stop after the deadline
+        time.sleep(5)
+    try: programs()
+    except Exception as ex: print("programs failed:", ex, flush=True)
+    open(MARK, "w").close()
+
+if __name__ == "__main__":
+    {"snapshot": snapshot, "restore": restore, "programs": programs}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()

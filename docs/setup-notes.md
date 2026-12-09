@@ -72,7 +72,7 @@ Dropped as redundant: `hide-cost-by-default` (it only changed the default segmen
 - Cache pill: `59:51 · 99% hit` = prompt-cache time left (1h TTL) and share of input tokens read from cache.
 
 ## Experiments (not part of the current setup)
-- `herdr-shepherd/` — scheduler for agent runs (installed 2026-12-02, core backend, systemd timer keeps the daemon up).
+- `cron/` — the Cron scheduler for agent runs, built on herdr-shepherd (installed 2026-12-02, core backend, systemd timer keeps the daemon up).
 
 ## Agents: right-click "Mark Done" (2026-12-08)
 Herdr has no "mark unread". Done = finished while unviewed; viewing it makes it idle. Trick: programs report status via OSC 7501,
