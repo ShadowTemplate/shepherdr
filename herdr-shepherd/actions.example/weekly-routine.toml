@@ -1,0 +1,13 @@
+# Example herdr-shepherd action. Copy to ~/.config/herdr-shepherd/actions/<name>.toml
+name = "weekly-routine"          # must match the file name
+kind = "routine"
+directory = "~/path/to/project"  # where the agent runs
+prompt = "/your-skill-or-prompt" # sent to the agent
+permission_mode = "auto"         # unattended runs need tools pre-allowed, see README
+enabled = true
+
+[schedule]
+preset = "days"
+days = [1]        # Monday
+hours = [5]
+minute = 0

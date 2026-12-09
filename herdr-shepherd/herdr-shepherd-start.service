@@ -1,0 +1,7 @@
+[Unit]
+Description=Ensure the herdr-shepherd daemon is running (herdr v2 core backend)
+
+[Service]
+Type=oneshot
+Environment=HC_TERMINAL_SOCKET=%t/herdr-core/default.sock
+ExecStart=%h/.local/bin/herdr-shepherd start

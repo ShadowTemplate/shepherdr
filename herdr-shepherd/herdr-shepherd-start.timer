@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep herdr-shepherd running
+
+[Timer]
+OnStartupSec=60
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

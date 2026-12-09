@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=herdr v2
+Comment=herdr v2 app at login
+Exec=sh -c "exec ~/.local/bin/herdr-app"
+Terminal=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
+StartupWMClass=herdr-app

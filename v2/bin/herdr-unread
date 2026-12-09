@@ -1,0 +1,12 @@
+#!/bin/bash
+# herdr-unread <terminal>: fake a finished turn (working, then done) on a local agent,
+# so Herdr shows it as Done (unviewed) again. Usage: herdr-unread t11
+set -eu
+t="${1:?usage: herdr-unread <terminal, e.g. t11>}"
+case "$t" in */*) echo "remote agents are not supported" >&2; exit 1;; esac
+pid=$("${HOME}/.local/bin/herdr-core" get "$t" | python3 -c "import json,sys;print(json.load(sys.stdin)['pid'])")
+tty=$(readlink "/proc/$pid/fd/0")
+[ -w "$tty" ] || { echo "cannot write to $tty" >&2; exit 1; }
+printf '\033]7501;state=working:app=claude-code\033\\' > "$tty"
+sleep 1
+printf '\033]7501;state=done:app=claude-code\033\\' > "$tty"
