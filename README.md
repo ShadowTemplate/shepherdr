@@ -34,7 +34,7 @@ is safe. Run the commands below from the root of this repository.
    - Needs: the `main-line` layout, and the `agents-menu` mod from item 3 (the script copies whatever is in
      `~/.config/herdr-app/mods/agents-menu`; if you don't use item 3, copy the stock `agents` mod there first).
 
-   ![Compact Spaces and Agents sidebar](docs/screenshots/compact-sidebar.png)
+   <img src="docs/screenshots/compact-sidebar.png" alt="Compact Spaces and Agents sidebar" width="300">
 
    - Apply: `python3 v2/patches/compact-sidebar.py`
    - Undo: copy `layouts/main-line.json.bak-pre-dots` back over `main-line.json`.
