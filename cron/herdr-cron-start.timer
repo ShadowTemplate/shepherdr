@@ -1,5 +1,5 @@
 [Unit]
-Description=Keep herdr-shepherd running
+Description=Keep the Cron scheduler (herdr-shepherd) running
 
 [Timer]
 OnStartupSec=60

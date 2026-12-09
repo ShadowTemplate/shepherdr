@@ -1,13 +1,13 @@
-// Shepherd: the herdr-shepherd schedule in a window. It lists the actions and
-// enables, pauses, wakes, edits and creates them only through shepherd's own
+// Cron: the herdr-shepherd schedule in a window. It lists the actions and
+// enables, pauses, wakes, edits and creates them only through herdr-shepherd's own
 // command line (list, get, fields, runs, enable, disable, apply, put-toml,
-// wake), so the validation, the file format and the locks stay in shepherd.
+// wake), so the validation, the file format and the locks stay in herdr-shepherd.
 // It writes no files itself.
 //
 // props: `bin` runs another program in place of herdr-shepherd (a wrapper
 // around a test copy, say); `action` opens on that action's details, and
 // `view` ("edit", "text" or "new") on its form, its text, or a new action.
-// Key commands (keys.json "mod:shepherd", or run("shepherd.<command>")):
+// Key commands (keys.json "mod:cron", or run("cron.<command>")):
 // refresh, new, back, edit, text, toggle, run, confirm, save.
 
 import { View, div } from "gpui-kit";
@@ -88,7 +88,7 @@ function state(a) {
   return "enabled";
 }
 
-export default class Shepherd extends View {
+export default class Cron extends View {
   init(_props, cx) {
     this.bin = null;
     this.missing = null;
@@ -174,7 +174,7 @@ export default class Shepherd extends View {
         if (r.code !== 0) continue;
         const v = r.stdout.trim();
         if (!atLeast(v)) {
-          this.missing = `This window needs herdr-shepherd ${MIN_VERSION.join(".")} or later, and ${bin} is ${v || "older"}. Update it (see Update in the shepherd README), then open the window again.`;
+          this.missing = `This window needs herdr-shepherd ${MIN_VERSION.join(".")} or later, and ${bin} is ${v || "older"}. Update it (see Update in the Cron README), then open the window again.`;
           return;
         }
         this.bin = bin;
@@ -183,7 +183,7 @@ export default class Shepherd extends View {
       if (!this.bin) {
         this.missing = wanted
           ? `Could not run ${wanted}.`
-          : "herdr-shepherd was not found on the PATH or in ~/.local/bin. Install it (see Install in the shepherd README) and open the window again.";
+          : "herdr-shepherd was not found on the PATH or in ~/.local/bin. Install it (see Install in the Cron README) and open the window again.";
         return;
       }
       await Promise.all([this.loadList(), this.loadFields()]);
@@ -536,7 +536,7 @@ export default class Shepherd extends View {
       .child(div().text_size(13).font_semibold().text_color(t.foreground).child(`Run ${name} now?`))
       .child(div().text_size(12).text_color(t.muted).child(
         a && !a.enabled
-          ? "It is paused, so shepherd will refuse: enable it first."
+          ? "It is paused, so herdr-shepherd will refuse: enable it first."
           : "The daemon starts it within 30 seconds, exactly as a scheduled run, and records it. An action can touch backups and other live systems."))
       .child(h_flex().gap(8).justify_end()
         .child(this.button(t, "confirm-no", "Cancel", (_e, cx) => { this.confirm = null; cx.notify(); }))
@@ -561,11 +561,11 @@ export default class Shepherd extends View {
     const enabled = actions.filter((a) => a.enabled).length;
     return h_flex().gap(6).flex_wrap().text_size(11.5).text_color(t.dim)
       .child(div().text_color(on ? t.muted : t.blocked).font_medium().child(on ? `daemon running${d.daemon.pid ? ` (pid ${d.daemon.pid})` : ""}` : "daemon not running"))
-      .child(`· ${d.backend} backend · shepherd ${d.version} · ${actions.length} actions, ${enabled} enabled`);
+      .child(`· ${d.backend} backend · herdr-shepherd ${d.version} · ${actions.length} actions, ${enabled} enabled`);
   }
 
   renderMissing(t) {
-    return v_flex().gap(12).child(this.titleBar(t, "Shepherd", []))
+    return v_flex().gap(12).child(this.titleBar(t, "Cron", []))
       .child(div().text_size(13).text_color(t.foreground).child(this.missing));
   }
 
@@ -614,7 +614,7 @@ export default class Shepherd extends View {
         .child(div().w(80).flex_none().child("NEXT"))
         .child(div().w(66 + 6 + 48 + 8).flex_none());
     return v_flex().flex_1().min_h(0).gap(10)
-      .child(this.titleBar(t, "Shepherd", [
+      .child(this.titleBar(t, "Cron", [
         this.button(t, "refresh", this.refreshing ? "…" : "Refresh", (_e, cx) => this.refresh(cx)),
         this.button(t, "new", "New action", (_e, cx) => this.startForm("create", null, cx), "primary"),
       ], this.daemonLine(t)))
@@ -749,7 +749,7 @@ export default class Shepherd extends View {
     };
     const title = form.mode === "create" ? "New action" : `Edit ${form.prev}`;
     const sub = div().text_size(11.5).text_color(t.dim).child(form.mode === "create"
-      ? "Shepherd checks it the way the board's form does. A new action starts paused."
+      ? "herdr-shepherd checks it the way the board's form does. A new action starts paused."
       : "Saving rewrites the file the way the board's form does: comments go (Edit as text keeps them). Enabled or paused stays as it is.");
     return v_flex().flex_1().min_h(0).gap(10)
       .child(this.titleBar(t, title, [], sub))
@@ -784,7 +784,7 @@ export default class Shepherd extends View {
         : this.view === "text" ? this.renderText(t)
           : this.view === "details" ? this.renderDetail(t, now)
             : this.renderList(t, now);
-    return v_flex().id("shepherd").track_focus(this.handle).size_full().min_h(0).p(16).gap(10)
+    return v_flex().id("cron").track_focus(this.handle).size_full().min_h(0).p(16).gap(10)
       .bg(props()?.overlay ? t.popover : t.surface).text_size(13).text_color(t.foreground)
       .on_size_change((size, cx) => { this.width = size.width; cx.notify(); })
       .on_key_down((e, cx) => {

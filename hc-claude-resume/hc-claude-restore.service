@@ -1,0 +1,11 @@
+[Unit]
+Description=Resume Claude Code sessions in Herdr terminals after a reboot
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/hc-claude-resume restore
+TimeoutStartSec=300
+
+[Install]
+WantedBy=graphical-session.target

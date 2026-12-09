@@ -1,4 +1,4 @@
-# Example herdr-shepherd action. Copy to ~/.config/herdr-shepherd/actions/<name>.toml
+# Example Cron action (a herdr-shepherd action). Copy to ~/.config/herdr-shepherd/actions/<name>.toml
 name = "weekly-routine"          # must match the file name
 kind = "routine"
 directory = "~/path/to/project"  # where the agent runs

@@ -1,0 +1,6 @@
+[Unit]
+Description=Record which Herdr terminal runs which Claude session
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/hc-claude-resume snapshot

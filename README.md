@@ -3,10 +3,13 @@
 Small, readable patches and mods for [Herdr](https://herdr.dev) v2 (the desktop app and `hc`). Every patch is a
 script you can read in a minute, apply on its own, and undo.
 
-> Written against Herdr app 0.1.18 / herdr-core 0.1.23 on Ubuntu 26.04 (GNOME, Wayland); the Shepherd tabs patch was
+> Written against Herdr app 0.1.18 / herdr-core 0.1.23 on Ubuntu 26.04 (GNOME, Wayland); the Cron tabs patch was
 > re-checked on 0.1.21. Linux-first: a few patches read `/proc` or `nvidia-smi`. Patches target specific upstream
 > versions, so they may need updating after a Herdr update. Each one asserts the text it replaces and fails loudly if
 > upstream changed.
+
+**Naming.** *shepherdr* is this repository. *Cron* is the scheduler inside it (item 2 and item 13), built on the
+third-party [herdr-shepherd](https://github.com/mikedclarke/herdr-shepherd), whose binary and config folder keep that name.
 
 ## Before you start
 
@@ -30,22 +33,27 @@ is safe. Run the commands below from the root of this repository.
    (`spaces-dots`, `agents-menu-compact`) and points the layout at them, so a Herdr update to the stock mods can't undo it.
    - Needs: the `main-line` layout, and the `agents-menu` mod from item 3 (the script copies whatever is in
      `~/.config/herdr-app/mods/agents-menu`; if you don't use item 3, copy the stock `agents` mod there first).
+
+   ![Compact Spaces and Agents sidebar](docs/screenshots/compact-sidebar.png)
+
    - Apply: `python3 v2/patches/compact-sidebar.py`
    - Undo: copy `layouts/main-line.json.bak-pre-dots` back over `main-line.json`.
    - Tweak: row heights are the `rowHeight` line in `mods/spaces-dots/main.js` and the `.h(26)` on the agent row in
      `mods/agents-menu-compact/main.js`.
 
-2. **`v2/patches/shepherd-side-panel.py`: the Shepherd board as a side panel.**
-   Shows the [herdr-shepherd](https://github.com/mikedclarke/herdr-shepherd) board (scheduled agent runs) as a panel next to
-   Files / Changes, with a **Shepherd** button in the top bar. It adds a `shepherd` block to the layout, patches the board
-   mod to use its narrow layout as a panel, and puts the button in a copy of the tabs mod (`tabs-shepherd`), so a Herdr
-   update to the stock tabs mod can't remove it.
-   - Needs: herdr-shepherd installed with its board mod copied to `~/.config/herdr-app/mods/shepherd` (see
-     [`herdr-shepherd/README.md`](herdr-shepherd/README.md)), and the `main-line` layout.
-   - Apply: `python3 v2/patches/shepherd-side-panel.py`
+2. **`v2/patches/cron-side-panel.py`: the Cron board as a side panel.**
+   Shows the Cron board (scheduled agent runs, item 13) as a panel next to Files / Changes, with a **Cron** button in the
+   top bar. It adds a `cron` block to the layout, patches the board mod to use its narrow layout as a panel, and puts the
+   button in a copy of the tabs mod (`tabs-cron`), so a Herdr update to the stock tabs mod can't remove it.
+   - Needs: Cron installed with its board mod copied to `~/.config/herdr-app/mods/cron` (see
+     [`cron/README.md`](cron/README.md)), and the `main-line` layout.
+
+   ![The Cron panel next to Files and Changes](docs/screenshots/cron-panel.png)
+
+   - Apply: `python3 v2/patches/cron-side-panel.py`
    - If a Herdr update changes the tabs mod and the button disappears or the script says "anchors not found": delete
-     `~/.config/herdr-app/mods/tabs-shepherd` and re-run.
-   - Undo: copy `layouts/main-line.json.bak-pre-shepherd` back over `main-line.json`.
+     `~/.config/herdr-app/mods/tabs-cron` and re-run.
+   - Undo: copy `layouts/main-line.json.bak-pre-cron` back over `main-line.json`.
 
 ### Mods
 
@@ -63,6 +71,8 @@ These patch the third-party herdr-line mod (mod id `ccline`) in `~/.config/herdr
 first (review its `install.py` and `collector.py` before applying: they are trusted JS plus a Python collector):
 `python3 scripts/install.py --apply --pi-agent-dir /some/throwaway --activate-layout main-line`.
 
+![The herdr-line status bar with the quota, CPU, RAM and GPU pills](docs/screenshots/status-bar.png)
+
 **Apply all of them, in order:** `bash herdr-line/apply-patches.sh` (it then runs `herdr-app check`). Re-run it after any
 herdr-line update, since `install.py --replace` overwrites the files. Or apply one at a time:
 `python3 herdr-line/patches/<name>.py`. Apply them in this order:
@@ -70,7 +80,11 @@ herdr-line update, since `install.py --replace` overwrites the files. Or apply o
 4. **`00-translate-zh-en`:** translates herdr-line's hardcoded Chinese UI strings to English. The Chinese regex in
    `collector.py` is left alone, because it parses the `dcc` tool's output.
 5. **`claude-quota-from-claude-json`:** reads the Claude 5H / 7D quota from `cachedUsageUtilization` in `~/.claude.json`
-   when the `dcc` tool isn't installed. That file stays fresh if something runs `claude -p "/usage"` now and then.
+   when the `dcc` tool isn't installed. It only reads the file, no network calls. Claude Code updates that cache only when
+   it runs, so refresh it from cron, for example every 10 minutes (`crontab -e`; `flock` avoids overlapping runs,
+   `timeout` stops a hung one):
+   `*/10 * * * * cd "$HOME" && flock -n /tmp/claude-usage-refresh.lock timeout 120 "$HOME/.local/bin/claude" -p "/usage" </dev/null >/dev/null 2>&1`
+   Without it the 5H / 7D pills stay at the last value Claude Code wrote.
 6. **`poll-focused-agent-first`:** upstream polls only the first 8 agents of a space; this polls the focused one first, so
    the bar no longer gets stuck on "waiting for first-turn context stats" in a space with many agents.
 7. **`default-single-line`:** the default preset becomes the single-line "Line Classic" bar (30px).
@@ -84,11 +98,21 @@ herdr-line update, since `install.py --replace` overwrites the files. Or apply o
 
 ### Scheduled agent runs
 
-13. **`herdr-shepherd/`: config, systemd units and board mod for [herdr-shepherd](https://github.com/mikedclarke/herdr-shepherd).**
+13. **`cron/`: Cron, scheduled agent runs. Config, systemd units and board mod for [herdr-shepherd](https://github.com/mikedclarke/herdr-shepherd).**
     Runs agents or scripts on a schedule as visible tabs in Herdr. Install steps are in
-    [`herdr-shepherd/README.md`](herdr-shepherd/README.md): install herdr-shepherd, copy `config.toml`, install the two
-    systemd user units so a timer keeps the daemon up, copy `mod-board/` for the board window, and use
-    `actions.example/weekly-routine.toml` as a template for a scheduled action.
+    [`cron/README.md`](cron/README.md): install herdr-shepherd, copy `config.toml`, install the two
+    systemd user units (`herdr-cron-start.*`) so a timer keeps the daemon up, copy `mod-board/` as the `cron` mod for the
+    board window, and use `actions.example/weekly-routine.toml` as a template for a scheduled action.
+
+### Reboot recovery
+
+14. **`hc-claude-resume/`: bring a Herdr v2 session back after a reboot.**
+    Herdr v2 recovers every terminal after a reboot, but only as an empty shell: your Claude Code sessions, dev servers and
+    monitors are gone and renamed tabs are back to `~`. A snapshot timer records which terminal runs which Claude session,
+    each tab's name, and any foreground program that matches an allowlist rule (`npm run dev`, `htop`, ...). At login a
+    service renames the tabs, resumes the Claude sessions with `claude --resume`, and re-runs those programs in the
+    terminals they were in. Install steps, the rules file, and the limits are in
+    [`hc-claude-resume/README.md`](hc-claude-resume/README.md).
 
 ## Example config
 
@@ -110,5 +134,5 @@ PRs and issues are welcome: new patches, fixes for newer Herdr versions, other-O
 
 Patches modify, but do not redistribute, third-party code: [herdr-line](https://github.com/shentry/herdr-line) and
 [herdr-shepherd](https://github.com/mikedclarke/herdr-shepherd) (MIT). `v2/mods/agents-menu/` and
-`herdr-shepherd/mod-board/` are derived from mods shipped with Herdr / herdr-shepherd; check their licenses before reusing
+`cron/mod-board/` are derived from mods shipped with Herdr / herdr-shepherd; check their licenses before reusing
 them. Other mods worth a look: [awesome-herdr](https://github.com/yigitkonur/awesome-herdr).
