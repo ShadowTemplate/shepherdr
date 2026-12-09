@@ -60,6 +60,9 @@ is safe. Run the commands below from the root of this repository.
 3. **`v2/mods/agents-menu/` + `v2/bin/herdr-unread`: right-click "Mark Done" on an agent.**
    Herdr has no "mark unread". This makes a finished agent show as unviewed Done again, by writing `working` then `done`
    status to the agent's pty. Local agents only; tested with Claude Code agents.
+
+   ![The right-click Mark Done menu on an agent](docs/screenshots/mark-done-menu.png)
+
    - Apply: `cp -r v2/mods/agents-menu ~/.config/herdr-app/mods/`, then
      `install -m755 v2/bin/herdr-unread ~/.local/bin/`, then in `~/.config/herdr-app/layouts/main-line.json` set the Agents
      block's `"mod"` to `"agents-menu"`. Check with `herdr-app check agents-menu`.
