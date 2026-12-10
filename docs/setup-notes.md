@@ -51,7 +51,7 @@ Settings: `telemetry:false` in `settings.json` (off); everything else default.
 | 00 | `translate-zh-en` | UI strings are hardcoded Chinese. `collector.py`'s Chinese regex is left alone (it parses the `dcc` tool's output). |
 | 1 | `claude-quota-from-claude-json` | Claude 5H/7D quota normally needs the `dcc` tool; this reads `cachedUsageUtilization` in `~/.claude.json` (kept fresh by the 10-min `claude -p "/usage"` cron). |
 | 2 | `poll-focused-agent-first` | Upstream only polls the first 8 agents of a space; with 12 agents in one space the focused one was never polled (bar stuck on "waiting for first-turn context stats"). |
-| 3 | `default-single-line` | Default preset = Line Classic, 1 line / 30px. |
+| 3 | `default-single-line` | Default preset = Line Classic, 1 line / 32px (matches the 0.1.21 sidebar footer). |
 | 4 | `quota-bar-single-line` | Show the 5H progress bar in single-line mode too. |
 | 5 | `timer-left` | "working m:ss" pill on the left (after cache), not the right. |
 | 6 | `hide-cost-hard` | Never render the `~$` estimate (it only priced the last ~192 KB of the session log at API list prices). |

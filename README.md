@@ -90,7 +90,7 @@ herdr-line update, since `install.py --replace` overwrites the files. Or apply o
    Without it the 5H / 7D pills stay at the last value Claude Code wrote.
 6. **`poll-focused-agent-first`:** upstream polls only the first 8 agents of a space; this polls the focused one first, so
    the bar no longer gets stuck on "waiting for first-turn context stats" in a space with many agents.
-7. **`default-single-line`:** the default preset becomes the single-line "Line Classic" bar (30px).
+7. **`default-single-line`:** the default preset becomes the single-line "Line Classic" bar, 32px tall so it lines up with the sidebar footer (Herdr app 0.1.21).
 8. **`quota-bar-single-line`:** shows the 5H quota progress bar in single-line mode too.
 9. **`timer-left`:** moves the "working m:ss" timer pill to the left, after the cache pill.
 10. **`hide-cost-hard`:** never shows the `~$` cost estimate, whatever the saved config says. (The estimate only priced the
